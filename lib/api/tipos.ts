@@ -287,6 +287,37 @@ export interface RespostaParticipacao {
   equipe: { id: number; nome: string }[];
 }
 
+export interface DadosEmpresa {
+  razao_social: string;
+  cnpj: string;
+  porte: "me" | "epp" | "demais";
+  endereco: string;
+  cidade: string;
+  uf: string;
+  cep: string;
+  telefone: string;
+  email: string;
+  representante_nome: string;
+  representante_cpf: string;
+  representante_cargo: string;
+  banco: string | null;
+  agencia: string | null;
+  conta: string | null;
+}
+
+export interface Proposta {
+  itens: { numero: number; descricao: string; quantidade: string; unidade: string | null; estimado: number | null; preco: string | null; total: string | null }[];
+  total: string;
+  validade_dias: number;
+  prazo_execucao: string | null;
+  observacao: string | null;
+  declaracoes: string[];
+  opcoes: { valor: string; titulo: string; texto: string }[];
+  empresa_preenchida: boolean;
+  documentos: string[];
+  documentos_faltam: string[];
+}
+
 export interface ParticipacaoResumo extends Omit<Participacao, "itens"> {
   itens_total: number;
   itens_pendentes: number;

@@ -25,6 +25,12 @@ const anotacoes = [];
 let participacao = null;
 const tipos = [{ valor: "fgts", nome: "Certificado de regularidade do FGTS (CRF)" }, { valor: "outro", nome: "Outro" }];
 let documentos = [];
+let dadosEmpresa = null;
+const propostaVazia = { precos: [], validade_dias: 60, prazo_execucao: null, observacao: null, declaracoes: [] };
+let proposta = propostaVazia;
+const itensDaProposta = () => [{ numero: 1, descricao: "Desenvolvimento do sistema", quantidade: "2.0000", unidade: "Serviço", estimado: 1000 }, { numero: 2, descricao: "Suporte mensal", quantidade: "12.0000", unidade: "Mês", estimado: null }]
+  .map((i) => ({ i, preco: proposta.precos.find((p) => p.numero === i.numero)?.preco ?? null }))
+  .map(({ i, preco }) => ({ ...i, preco: preco === null ? null : preco.toFixed(4), total: preco === null ? null : (preco * Number(i.quantidade)).toFixed(2) }));
 const pessoas = [{ id: 1, nome: usuario.nome, email: usuario.email, admin: true, ativo: true }];
 const trecho = (t, pagina) => ({ trecho: t, documento: "edital.pdf", pagina });
 const semTrecho = { trecho: null, documento: null, pagina: null };
@@ -65,6 +71,10 @@ function rotas(metodo, url, corpo) {
     const item = participacao?.itens.find((i) => i.id === Number(caminho.split("/")[1]));
     return item ? { data: Object.assign(item, corpo) } : null;
   }
+  if (caminho === "empresa/dados") {
+    if (metodo === "PUT") dadosEmpresa = corpo;
+    return { data: { preenchido: dadosEmpresa !== null, dados: dadosEmpresa } };
+  }
   if (caminho === "planos" || caminho.startsWith("planos/")) {
     if (metodo === "POST") planos.push({ id: planos.length + 1, ...corpo });
     return { data: planos };
@@ -82,12 +92,19 @@ function rotas(metodo, url, corpo) {
   if (caminho === "configuracoes/ia") return { data: { ativa: true, modelo: "m", modelos: ["m"], limite_diario_usd: 1, limite_mensal_usd: 10, chave_configurada: true, impedimento: null, gasto_hoje_usd: 0, gasto_mes_usd: 0 } };
   if (caminho === "sincronizacoes") return { data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } };
   if (!l) return null;
+  if (caminho.endsWith("/participacao/proposta")) {
+    if (metodo === "PUT") proposta = corpo;
+    const itens = itensDaProposta();
+    const total = itens.reduce((s, i) => s + Number(i.total ?? 0), 0);
+    if (metodo === "PUT") participacao.valor_proposta = total;
+    return { data: { ...proposta, itens, total: total.toFixed(2), opcoes: [{ valor: "menor", titulo: "Não emprega menores em situação proibida", texto: "Texto da lei." }], empresa_preenchida: dadosEmpresa !== null, documentos: [], documentos_faltam: ["Certificado de regularidade do FGTS (CRF)"] } };
+  }
   if (caminho.endsWith("/participacao/itens")) {
     participacao.itens.push({ id: Date.now(), tipo: "outro", ...corpo, origem: "manual", concluido: false, na_empresa: null, ...semTrecho });
     return { data: {} };
   }
   if (caminho.endsWith("/participacao")) {
-    if (metodo === "DELETE") participacao = null;
+    if (metodo === "DELETE") { participacao = null; proposta = propostaVazia; dadosEmpresa = null; }
     if (metodo === "PUT" && !participacao) l.interesse = "interessado";
     if (metodo === "PUT") participacao = {
       id: 1, licitacao_id: id, etapa: corpo.etapa, valor_proposta: corpo.valor_proposta ?? null, responsavel: corpo.responsavel_id ? usuario : null, observacao: corpo.observacao ?? null, atualizada_em: daqui(0),

@@ -34,14 +34,14 @@ export function PainelParticipacao({ licitacao, resposta: { data: p, equipe } }:
 
   if (!p) {
     return (
-      <Secao titulo="Participação" descricao="Acompanhe a proposta e monte o checklist de documentos a partir do edital.">
+      <Secao titulo="Participação" descricao="Monte a proposta em PDF, com os itens já preenchidos, e o checklist de documentos a partir do edital.">
         <Button size="lg" disabled={comecar.isPending} onClick={() => comecar.mutate(undefined)}><ClipboardList /> Vou participar</Button>
       </Secao>
     );
   }
   return (
     <>
-      <Secao titulo="Participação"><Acompanhamento key={p.atualizada_em} rota={rota} participacao={p} equipe={equipe} /></Secao>
+      <Secao titulo="Participação"><Acompanhamento key={`${p.atualizada_em}-${p.valor_proposta}`} rota={rota} participacao={p} equipe={equipe} /></Secao>
       <Checklist rota={rota} itens={p.itens} />
     </>
   );

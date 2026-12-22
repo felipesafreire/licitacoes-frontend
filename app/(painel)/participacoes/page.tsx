@@ -20,10 +20,11 @@ export default async function Participacoes() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Propostas</h1>
         <p className="mt-1 max-w-[65ch] text-sm text-muted-foreground">As licitações em que a empresa decidiu participar, da que fecha primeiro para a última.</p>
+        <Button variant="outline" size="sm" className="mt-3" asChild><Link href="/portais">Como cadastrar a empresa nos portais</Link></Button>
       </div>
       {grupos.length === 0 && (
         <Estado icone={ClipboardList} titulo="Nenhuma participação ainda" acao={<Button variant="outline" asChild><Link href="/licitacoes">Ver licitações</Link></Button>}>
-          Abra uma licitação e escolha “Vou participar” para montar o checklist e acompanhar a proposta aqui.
+          Abra uma licitação e escolha “Vou participar” para montar a proposta, juntar os documentos e acompanhar tudo aqui.
         </Estado>
       )}
       {grupos.map(({ etapa, itens }) => (
@@ -34,7 +35,7 @@ export default async function Participacoes() {
               <li key={p.id} className="relative grid gap-x-6 gap-y-3 px-4 py-4 text-sm hover:bg-muted/50 sm:px-5 md:grid-cols-[1fr_11rem]">
                 <div className="min-w-0">
                   <h3 className="line-clamp-2 font-sans text-[0.9375rem] leading-snug font-semibold break-words">
-                    <Link href={`/licitacoes/${p.licitacao.id}`} className="outline-none after:absolute after:inset-0 focus-visible:after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset">{p.licitacao.objeto}</Link>
+                    <Link href={`/licitacoes/${p.licitacao.id}${etapa === "preparando" ? "#proposta" : ""}`} className="outline-none after:absolute after:inset-0 focus-visible:after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset">{p.licitacao.objeto}</Link>
                   </h3>
                   <p className="mt-1 truncate text-muted-foreground">{p.licitacao.municipio ? `${p.licitacao.municipio}/${p.licitacao.uf}` : "Local não informado"}, {p.licitacao.orgao}</p>
                   <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">

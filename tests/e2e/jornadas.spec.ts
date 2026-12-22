@@ -185,6 +185,45 @@ test.describe("com sessão", () => {
     await expect(page.getByRole("button", { name: "Tenho interesse" })).toBeVisible();
   });
 
+  test("prepara a proposta com os dados da empresa e os preços", async ({ page }) => {
+    // Grava os dados da empresa, que no ambiente completo não têm como ser desfeitos pela tela.
+    test.skip(!!process.env.E2E_URL, "só com a API de teste");
+    await page.goto("/licitacoes?ordenar=score");
+    await primeira(page).click();
+    await page.getByRole("button", { name: "Vou participar" }).click();
+    await expect(page.getByText("Preencha os dados da empresa para liberar.")).toBeVisible();
+    const licitacao = page.url();
+
+    await page.getByRole("link", { name: "Preencher agora" }).click();
+    await page.getByRole("button", { name: "Salvar dados da empresa" }).click();
+    await expect(page.getByText("Preencha este campo.").first()).toBeVisible();
+    for (const [rotulo, valor] of [["Razão social", "Empresa Ltda"], ["CNPJ", "11.222.333/0001-81"], ["Endereço com número e bairro", "Rua Um, 10"], ["Cidade", "Assis"], ["UF", "sp"], ["CEP", "19800-000"], ["Telefone", "18 3322-0000"], ["E-mail para contato", "a@radar.example"], ["Nome completo", "Pessoa Teste"], ["CPF", "529.982.247-25"], ["Cargo", "Sócio"]]) await page.getByLabel(rotulo, { exact: true }).fill(valor);
+    await page.getByRole("combobox", { name: "Porte" }).click();
+    await page.getByRole("option", { name: "Microempresa (ME)" }).click();
+    await page.getByRole("button", { name: "Salvar dados da empresa" }).click();
+    await expect(page.getByText("Dados da empresa salvos.")).toBeVisible();
+
+    await page.goto(licitacao);
+    const preco = page.getByLabel("1. Desenvolvimento do sistema");
+    await preco.fill("abc");
+    await expect(page.getByText("Use um valor como 1.250,00.")).toBeVisible();
+    await preco.fill("1.250,50");
+    await expect(page.getByText("Acima do estimado: pode ser recusado.")).toBeVisible();
+    await expect(page.getByText("Salve a proposta para liberar.")).toBeVisible();
+    await page.getByRole("checkbox", { name: /Não emprega menores/ }).click();
+    await page.getByRole("button", { name: "Salvar proposta" }).click();
+    await expect(page.getByRole("link", { name: "Baixar pacote (ZIP)" })).toHaveAttribute("href", /participacao\/proposta\/pacote$/);
+    await expect(page.getByLabel("Valor da proposta (R$)")).toHaveValue("2501");
+
+    await page.getByRole("link", { name: /omo se cadastrar/ }).click();
+    await expect(page.getByRole("heading", { name: "Compras.gov.br (SICAF)" })).toBeVisible();
+    await page.goto(licitacao);
+    await page.getByRole("button", { name: "Remover", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remover" }).click();
+    await page.getByRole("button", { name: "Com interesse" }).click();
+    await expect(page.getByRole("button", { name: "Tenho interesse" })).toBeVisible();
+  });
+
   test("cadastra um documento com arquivo e remove", async ({ page }) => {
     await page.goto("/configuracoes?aba=documentos");
     await page.getByRole("button", { name: "Adicionar documento" }).click();
@@ -204,7 +243,7 @@ test.describe("com sessão", () => {
   });
 
   test("nenhuma página rola para os lados", async ({ page }) => {
-    for (const caminho of ["/", "/licitacoes?ordenar=score", "/participacoes", ...["perfil", "documentos", "alertas", "usuarios", "ia", "palavras", "sincronizacoes", "empresas", "comercial", "conta"].map((a) => `/configuracoes?aba=${a}`)]) {
+    for (const caminho of ["/", "/licitacoes?ordenar=score", "/participacoes", "/portais", ...["perfil", "empresa", "documentos", "alertas", "usuarios", "ia", "palavras", "sincronizacoes", "empresas", "comercial", "conta"].map((a) => `/configuracoes?aba=${a}`)]) {
       await page.goto(caminho);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }

@@ -13,9 +13,11 @@ import { Anotacoes } from "@/features/licitacoes/anotacoes";
 import { Arquivos } from "@/features/licitacoes/arquivos";
 import { Exigencias, OrigemDoTrecho } from "@/features/licitacoes/exigencias";
 import { PainelParticipacao } from "@/features/participacoes/painel";
+import { PrepararProposta } from "@/features/participacoes/proposta";
 import { buscar, usuarioAtual } from "@/lib/api/servidor";
-import type { Historico, LicitacaoDetalhe, Perfil, Peso, RespostaParticipacao } from "@/lib/api/tipos";
+import type { Historico, LicitacaoDetalhe, Perfil, Peso, Proposta, RespostaParticipacao } from "@/lib/api/tipos";
 import { formatarCnpj, formatarDataHora, moeda, numero } from "@/lib/formato";
+import { portalDaLicitacao } from "@/lib/portais";
 import { CAMPOS_ALTERADOS, CATEGORIAS, PESOS } from "@/lib/rotulos";
 
 type Props = { params: Promise<{ id: string }> };
@@ -41,6 +43,7 @@ export default async function Detalhe({ params }: Props) {
     buscar<RespostaParticipacao>(`contratacoes/${id}/participacao`),
     usuarioAtual(),
   ]);
+  const proposta = participacao.data && (await buscar<{ data: Proposta }>(`contratacoes/${id}/participacao/proposta`)).data;
   const somaPesos = Object.values(perfil.pesos).reduce((a, b) => a + b, 0) || 1;
   const dados: [string, React.ReactNode][] = [
     ["Órgão", l.orgao],
@@ -97,6 +100,7 @@ export default async function Detalhe({ params }: Props) {
             </Secao>
           )}
           <PainelParticipacao licitacao={l.id} resposta={participacao} />
+          {proposta && <div id="proposta" className="scroll-mt-20"><PrepararProposta licitacao={l.id} proposta={proposta} portal={portalDaLicitacao(l.link_origem, l.portal_origem)} endereco={l.link_origem ?? l.link_pncp} /></div>}
           <Secao titulo={`Itens (${numero.format(l.itens.length)})`}>
             {l.itens.length === 0 ? <p className="text-sm text-muted-foreground">Os itens ainda não foram baixados do PNCP.</p> : (
               <ul className="max-h-96 divide-y overflow-y-auto">

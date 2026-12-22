@@ -5,6 +5,7 @@ import { PainelAssinatura } from "@/features/configuracoes/assinatura";
 import { Atestados } from "@/features/configuracoes/atestados";
 import { Comercial } from "@/features/configuracoes/comercial";
 import { TrocarSenha } from "@/features/configuracoes/conta";
+import { FormularioDadosEmpresa } from "@/features/configuracoes/dados-empresa";
 import { DocumentosDaEmpresa } from "@/features/configuracoes/documentos";
 import { Empresas } from "@/features/configuracoes/empresas";
 import { Equipe } from "@/features/configuracoes/equipe";
@@ -14,13 +15,13 @@ import { FormularioPerfil } from "@/features/configuracoes/perfil";
 import { Regras } from "@/features/configuracoes/regras";
 import { Sincronizacoes } from "@/features/configuracoes/sincronizacoes";
 import { buscar, usuarioAtual } from "@/lib/api/servidor";
-import type { Assinatura, Atestado, ConfiguracaoComercial, ConfiguracaoIa, Documentos, Empresa, Notificacoes, Pagina, Perfil, Pessoa, Plano, Regra, Sincronizacao, Usuario } from "@/lib/api/tipos";
+import type { Assinatura, Atestado, ConfiguracaoComercial, ConfiguracaoIa, DadosEmpresa, Documentos, Empresa, Notificacoes, Pagina, Perfil, Pessoa, Plano, Regra, Sincronizacao, Usuario } from "@/lib/api/tipos";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
 type Acesso = "todos" | "admin" | "operador";
 const ABAS = {
-  perfil: ["Perfil de busca", "todos"], atestados: ["Atestados", "todos"], documentos: ["Documentos", "todos"], alertas: ["Alertas", "todos"], usuarios: ["Equipe", "admin"],
+  perfil: ["Perfil de busca", "todos"], empresa: ["Dados da empresa", "todos"], atestados: ["Atestados", "todos"], documentos: ["Documentos", "todos"], alertas: ["Alertas", "todos"], usuarios: ["Equipe", "admin"],
   ia: ["IA", "operador"], palavras: ["Palavras-chave", "operador"], sincronizacoes: ["Sincronização", "todos"], empresas: ["Empresas", "operador"], comercial: ["Planos", "operador"], assinatura: ["Assinatura", "todos"], conta: ["Minha senha", "todos"],
 } satisfies Record<string, [string, Acesso]>;
 type Aba = keyof typeof ABAS;
@@ -29,6 +30,7 @@ async function conteudo(aba: Aba, usuario: Usuario, pagina: number) {
   const { admin, operador } = usuario;
   switch (aba) {
     case "perfil": return <FormularioPerfil perfil={(await buscar<{ data: Perfil }>("perfil-busca")).data} />;
+    case "empresa": return <FormularioDadosEmpresa dados={(await buscar<{ data: { dados: DadosEmpresa | null } }>("empresa/dados")).data.dados} />;
     case "atestados": return <Atestados atestados={(await buscar<{ data: Atestado[] }>("atestados")).data} admin={admin} />;
     case "documentos": return <DocumentosDaEmpresa {...await buscar<Documentos>("documentos")} admin={admin} />;
     case "alertas": return <FormularioNotificacoes config={(await buscar<{ data: Notificacoes }>("configuracoes/notificacoes")).data} />;
@@ -72,7 +74,7 @@ export default async function Configuracoes({ searchParams }: { searchParams: Pr
       <div className="max-w-3xl space-y-6">
         {!admin && aba !== "conta" && <Aviso>Você pode consultar os ajustes. Só administradores podem alterar.</Aviso>}
         {/* fieldset desabilitado bloqueia todos os controles do formulário para quem não é administrador */}
-        <fieldset disabled={!admin && ["perfil", "alertas"].includes(aba)} className="min-w-0">{corpo}</fieldset>
+        <fieldset disabled={!admin && ["perfil", "empresa", "alertas"].includes(aba)} className="min-w-0">{corpo}</fieldset>
       </div>
     </div>
   );

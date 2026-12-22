@@ -8,6 +8,13 @@ export const numero = new Intl.NumberFormat("pt-BR");
 export const dolar = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
 export const moeda = (v: number | string | null) => (v === null ? "Não informado" : real.format(Number(v)));
+/** Lê um preço digitado à brasileira ("1.250,50") ou com ponto decimal ("1250.50"), com até 4 casas. null se não der para entender ou for zero. */
+export function lerPreco(texto: string): number | null {
+  const t = texto.replace(/R\$|\s/g, "");
+  const milhar = /^[1-9]\d{0,2}(\.\d{3})+(,\d{1,4})?$/.test(t);
+  if (!milhar && !/^\d+([.,]\d{1,4})?$/.test(t)) return null;
+  return Number((milhar ? t.replaceAll(".", "") : t).replace(",", ".")) || null;
+}
 export const moedaCurta = (v: number) => realCurto.format(v);
 export const formatarDataHora = (iso: string | null) => (iso ? dataHora.format(new Date(iso)) : "Não informada");
 /** Aceita data pura (AAAA-MM-DD) sem deslocar o dia pelo fuso. */
