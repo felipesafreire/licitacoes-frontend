@@ -2,8 +2,8 @@
 // O papel dele na stack real é do nginx com a API Laravel.
 import http from "node:http";
 
-const PORTA = 4010;
-const NEXT = { host: "127.0.0.1", port: 4011 };
+const PORTA = Number(process.env.E2E_PORTA ?? 4010);
+const NEXT = { host: "127.0.0.1", port: PORTA + 1 };
 const ni = "nao_identificado";
 const daqui = (dias) => new Date(Date.now() + dias * 86_400_000).toISOString();
 
@@ -13,7 +13,12 @@ const base = (id, objeto, extra = {}) => ({
   exigencias: { atestado: "sim", prova_conceito: ni, visita_presencial: "nao" }, interesse: null, favorito: false, ...extra,
 });
 const licitacoes = [base(1, "Desenvolvimento de sistema web de protocolo"), base(2, "Manutenção do site institucional", { score: 61, categoria: "site_portal_hospedagem", valor_estimado: null })];
-const usuario = { id: 1, nome: "Pessoa de Teste", email: "teste@radar.example", admin: true, operador: true, empresa: { id: 1, nome: "Empresa de Teste" } };
+const usuario = { id: 1, nome: "Pessoa de Teste", email: "teste@radar.example", admin: true, operador: true, empresa: { id: 1, nome: "Empresa de Teste", acesso_ate: null } };
+const planos = [{ id: 1, nome: "Básico", preco: 99.9, limite_usuarios: 3, ativo: true }];
+let comercial = { cadastro_aberto: true, dias_teste: 14, url_termos: "https://radar.example/termos", pagamento_online: true };
+// Entrar com este e-mail abre uma empresa com o teste vencido.
+const VENCIDO = "vencido@radar.example";
+let assinatura = { situacao: "vencida", acesso_ate: daqui(-2).slice(0, 10), plano: null, recorrente: false, documento_informado: false, pagamento_online: true, planos, pagamentos: [] };
 const pesos = { software: 35, regiao: 15, valor: 10, prazo: 10, complexidade: 10, exigencias: 10, presencial: 5, atestados: 5 };
 let perfil = { brasil_todo: true, municipios: [{ codigo_ibge: 3504008, nome: "Assis", uf: "SP" }], raio_km: 60, valor_min: null, valor_max: null, categorias: ["desenvolvimento_sob_medida"], modalidades: [], somente_abertas: true, ocultar_atestado: false, ocultar_prova_conceito: false, ocultar_presencial: false, score_minimo_alerta: 60, pesos };
 const anotacoes = [];
@@ -60,13 +65,18 @@ function rotas(metodo, url, corpo) {
     const item = participacao?.itens.find((i) => i.id === Number(caminho.split("/")[1]));
     return item ? { data: Object.assign(item, corpo) } : null;
   }
+  if (caminho === "planos" || caminho.startsWith("planos/")) {
+    if (metodo === "POST") planos.push({ id: planos.length + 1, ...corpo });
+    return { data: planos };
+  }
+  if (caminho === "configuracoes/comercial") return { data: metodo === "PUT" ? (comercial = { ...comercial, ...corpo }) : comercial };
   if (caminho.startsWith("documentos")) {
-    if (metodo === "POST") documentos.push({ id: documentos.length + 1, ...corpo, nome: corpo.descricao ?? tipos.find((t) => t.valor === corpo.tipo).nome, situacao: "valido" });
+    if (metodo === "POST") documentos.push({ id: documentos.length + 1, ...corpo, nome: corpo.descricao ?? tipos.find((t) => t.valor === corpo.tipo).nome, situacao: "valido", arquivo: null });
     if (metodo === "DELETE") documentos = documentos.filter((d) => d.id !== Number(caminho.split("/")[1]));
     return { data: documentos, tipos };
   }
   if (caminho === "usuarios") return { data: pessoas };
-  if (caminho === "empresas") return { data: [{ ...usuario.empresa, ativa: true, usuarios: 1 }] };
+  if (caminho === "empresas") return { data: [{ ...usuario.empresa, ativa: true, usuarios: 1, plano_id: null, plano: null, recorrente: false }] };
   if (caminho === "atestados" || caminho === "configuracoes/regras") return { data: [] };
   if (caminho === "configuracoes/notificacoes") return { data: { email_ativo: false, emails: [], alerta_imediato: true, resumo_diario: true, lembretes: true } };
   if (caminho === "configuracoes/ia") return { data: { ativa: true, modelo: "m", modelos: ["m"], limite_diario_usd: 1, limite_mensal_usd: 10, chave_configurada: true, impedimento: null, gasto_hoje_usd: 0, gasto_mes_usd: 0 } };
@@ -81,7 +91,7 @@ function rotas(metodo, url, corpo) {
     if (metodo === "PUT" && !participacao) l.interesse = "interessado";
     if (metodo === "PUT") participacao = {
       id: 1, licitacao_id: id, etapa: corpo.etapa, valor_proposta: corpo.valor_proposta ?? null, responsavel: corpo.responsavel_id ? usuario : null, observacao: corpo.observacao ?? null, atualizada_em: daqui(0),
-      itens: participacao?.itens ?? [{ id: 1, tipo: "fgts", descricao: "Certificado de regularidade do FGTS (CRF)", origem: "edital", concluido: false, prazo: null, na_empresa: { situacao: "ausente", validade: null }, ...trecho("Certificado de Regularidade do FGTS.", 7) }],
+      itens: participacao?.itens ?? [{ id: 1, tipo: "fgts", descricao: "Certificado de regularidade do FGTS (CRF)", origem: "edital", concluido: false, prazo: null, na_empresa: { situacao: "ausente", validade: null, documento_id: null }, ...trecho("Certificado de Regularidade do FGTS.", 7) }],
     };
     return { data: participacao?.licitacao_id === id ? participacao : null, equipe: [{ id: 1, nome: usuario.nome }] };
   }
@@ -104,17 +114,34 @@ http.createServer(async (req, res) => {
   }
   let bruto = "";
   for await (const parte of req) bruto += parte;
-  const corpo = bruto ? JSON.parse(bruto) : {};
+  // Envio de arquivo: basta o nome.
+  const enviado = bruto.match(/filename="([^"]+)"/)?.[1];
+  const corpo = bruto && !enviado ? JSON.parse(bruto) : {};
   const responder = (status, dados, cabecalhos = {}) => res.writeHead(status, { "Content-Type": "application/json", ...cabecalhos }).end(dados ? JSON.stringify(dados) : undefined);
-  const logado = req.headers.cookie?.includes("sessao=1");
+  const logado = req.headers.cookie?.match(/sessao=(1|vencida)/);
 
   if (url.pathname === "/sanctum/csrf-cookie") return responder(204, null, { "Set-Cookie": "XSRF-TOKEN=teste; Path=/" });
   if (req.method !== "GET" && req.headers["x-xsrf-token"] !== "teste") return responder(419, { message: "CSRF" });
+  const aberta = url.pathname.replace("/api/v1/", "");
+  if (aberta === "cadastro" && req.method === "GET") return responder(200, { data: { aberto: comercial.cadastro_aberto, dias_teste: comercial.dias_teste, url_termos: comercial.url_termos, planos } });
+  if (aberta === "cadastro" || aberta === "senha/esqueci") return responder(202, { message: "ok" });
+  if (aberta === "cadastro/confirmar") return corpo.token === "bom" ? responder(201, { message: "ok" }) : responder(410, { message: "Este link venceu ou já foi usado." });
+  if (aberta === "senha/redefinir") return corpo.token === "bom" ? responder(204, null) : responder(422, { message: "Este link venceu ou já foi usado. Peça outro." });
+  if (url.pathname.endsWith("/auth/login") && corpo.email === VENCIDO) return responder(200, { data: usuario }, { "Set-Cookie": "sessao=vencida; Path=/; HttpOnly" });
   if (url.pathname.endsWith("/auth/login")) {
     return corpo.password === "senha-de-teste" ? responder(200, { data: usuario }, { "Set-Cookie": "sessao=1; Path=/; HttpOnly" }) : responder(422, { message: "x", errors: { email: ["E-mail ou senha incorretos."] } });
   }
   if (!logado) return responder(401, { message: "Unauthenticated." });
   if (url.pathname.endsWith("/auth/logout")) return responder(204, null, { "Set-Cookie": "sessao=; Path=/; Max-Age=0" });
+  if (req.headers.cookie.includes("sessao=vencida")) {
+    if (aberta === "auth/me") return responder(200, { data: { ...usuario, operador: false, empresa: { ...usuario.empresa, acesso_ate: assinatura.acesso_ate } } });
+    if (aberta !== "assinatura") return responder(402, { message: "O acesso da sua empresa venceu." });
+    if (req.method === "POST") assinatura = { ...assinatura, plano: planos[0], recorrente: true, documento_informado: true, pagamentos: [{ id: 1, status: "pendente", valor: 99.9, vencimento: daqui(0).slice(0, 10), url: "https://asaas.example/i/1" }] };
+    // Volta ao início, para o teste poder rodar de novo no mesmo servidor.
+    if (req.method === "DELETE") assinatura = { ...assinatura, recorrente: false, documento_informado: false, pagamentos: [] };
+    return responder(200, { data: assinatura });
+  }
+  if (enviado) { documentos.find((d) => d.id === Number(aberta.split("/")[1])).arquivo = enviado; return responder(200, { data: { arquivo: enviado } }); }
   const dados = rotas(req.method, url, corpo);
   responder(dados ? 200 : 404, dados ?? { message: "Não encontrado" });
 }).listen(PORTA);

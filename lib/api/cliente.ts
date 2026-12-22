@@ -11,6 +11,7 @@ export class ErroApi extends Error {
 const MENSAGENS: Record<number, string> = {
   401: "Sua sessão expirou. Entre novamente.",
   403: "Só administradores podem fazer isso.",
+  413: "O arquivo é grande demais.",
   429: "Muitas tentativas seguidas. Aguarde um minuto.",
 };
 
@@ -21,16 +22,17 @@ function tokenCsrf(): string | null {
 
 /** Chamada à API feita pelo navegador, na mesma origem. */
 export async function api<T = unknown>(metodo: "GET" | "POST" | "PUT" | "DELETE", caminho: string, corpo?: unknown): Promise<T> {
+  const arquivo = corpo instanceof FormData; // O navegador define o tipo e o separador.
   const enviar = async () => {
     if (metodo !== "GET" && !tokenCsrf()) await fetch("/sanctum/csrf-cookie");
     return fetch(`/api/v1/${caminho}`, {
       method: metodo,
       headers: {
         Accept: "application/json",
-        ...(corpo === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(corpo === undefined || arquivo ? {} : { "Content-Type": "application/json" }),
         ...(metodo === "GET" ? {} : { "X-XSRF-TOKEN": tokenCsrf() ?? "" }),
       },
-      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      body: arquivo ? corpo : corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   };
 

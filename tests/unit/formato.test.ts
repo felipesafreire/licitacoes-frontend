@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { calcularPrazo, formatarCnpj, formatarData, moeda } from "@/lib/formato";
+import { calcularPrazo, formatarCnpj, formatarData, moeda, diasAte } from "@/lib/formato";
 
 const agora = new Date("2026-12-21T12:00:00-03:00").getTime();
 const em = (horas: number) => new Date(agora + horas * 3_600_000).toISOString();
@@ -34,4 +34,12 @@ it("distingue valor zero de valor não informado", () => {
 it("formata só CNPJ completo", () => {
   expect(formatarCnpj("12345678000190")).toBe("12.345.678/0001-90");
   expect(formatarCnpj("123")).toBe("123");
+});
+
+it("conta os dias de acesso pelo calendário de Brasília", () => {
+  // 01h UTC do dia 23 ainda é dia 22 em Brasília.
+  const agora = new Date("2026-12-23T01:00:00Z");
+  expect(diasAte("2026-12-22", agora)).toBe(0);
+  expect(diasAte("2026-12-25", agora)).toBe(3);
+  expect(diasAte("2026-12-21", agora)).toBe(-1);
 });

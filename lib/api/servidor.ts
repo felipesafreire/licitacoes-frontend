@@ -19,6 +19,8 @@ export async function buscar<T>(caminho: string): Promise<T> {
   });
 
   if (resposta.status === 401) redirect("/entrar");
+  // Teste ou assinatura vencidos: só essa tela responde.
+  if (resposta.status === 402) redirect("/configuracoes?aba=assinatura");
   if (resposta.status === 404) notFound();
   if (!resposta.ok) throw new Error(`A API respondeu ${resposta.status} em ${caminho}`);
   return resposta.json();

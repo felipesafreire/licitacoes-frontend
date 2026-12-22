@@ -2,6 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { FormularioCadastro } from "@/features/auth/formulario-cadastro";
+import { ConfirmarCadastro } from "@/features/auth/confirmar-cadastro";
+import { FormularioRedefinir } from "@/features/auth/formulario-senha";
+import { PainelAssinatura } from "@/features/configuracoes/assinatura";
+import { Comercial } from "@/features/configuracoes/comercial";
 import { FormularioLogin } from "@/features/auth/formulario-login";
 import { AcoesDeInteresse } from "@/features/licitacoes/acoes";
 import { Exigencias } from "@/features/licitacoes/exigencias";
@@ -11,7 +16,7 @@ import { Equipe } from "@/features/configuracoes/equipe";
 import { TrocarSenha } from "@/features/configuracoes/conta";
 import { Arquivos } from "@/features/licitacoes/arquivos";
 import { PainelParticipacao } from "@/features/participacoes/painel";
-import type { ExigenciaDetalhada, ItemChecklist, Licitacao, Participacao } from "@/lib/api/tipos";
+import type { Assinatura, ExigenciaDetalhada, ItemChecklist, Licitacao, Participacao } from "@/lib/api/tipos";
 import { roteador } from "../preparo";
 
 const montar = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
@@ -114,11 +119,12 @@ it("começar a participar cria a proposta em preparo", async () => {
 it("o checklist avisa o que vence antes do encerramento e marca o item", async () => {
   const fetch = responder(204);
   montar(<PainelParticipacao licitacao={7} resposta={{ data: { ...participacao, itens: [
-    item({ na_empresa: { situacao: "vence_antes", validade: "2026-12-28" }, trecho: "Certificado do FGTS", documento: "edital.pdf", pagina: 7 }),
-    item({ id: 2, descricao: "CNPJ", origem: "padrao", concluido: true, na_empresa: { situacao: "ausente", validade: null } }),
+    item({ na_empresa: { situacao: "vence_antes", validade: "2026-12-28", documento_id: 5 }, trecho: "Certificado do FGTS", documento: "edital.pdf", pagina: 7 }),
+    item({ id: 2, descricao: "CNPJ", origem: "padrao", concluido: true, na_empresa: { situacao: "ausente", validade: null, documento_id: null } }),
   ] }, equipe: [] }} />);
   expect(screen.getByRole("heading", { name: "Checklist de documentos (1 de 2)" })).toBeVisible();
   expect(screen.getByText("Documento da empresa vence em 28/12/2026, antes do encerramento")).toBeVisible();
+  expect(screen.getAllByRole("link", { name: "Baixar documento da empresa" })).toHaveLength(1);
   expect(screen.getByText("edital.pdf, página 7")).toBeVisible();
   await userEvent.click(screen.getByRole("checkbox", { name: "FGTS" }));
   await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/v1/checklist/1", expect.objectContaining({ method: "PUT", body: '{"concluido":true}' })));
@@ -132,7 +138,7 @@ it("salvar a participação envia vazio como nulo", async () => {
 });
 
 it("quem não administra vê os documentos sem botões de mudança", () => {
-  const documento = { id: 1, tipo: "fgts", nome: "FGTS", descricao: null, validade: "2026-12-01", situacao: "vencido" as const };
+  const documento = { id: 1, tipo: "fgts", nome: "FGTS", descricao: null, validade: "2026-12-01", situacao: "vencido" as const, arquivo: null };
   montar(<DocumentosDaEmpresa data={[documento]} tipos={[]} admin={false} />);
   expect(screen.getByText("Venceu em 01/12/2026")).toBeVisible();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
@@ -164,4 +170,84 @@ it("trocar a senha exige repetição igual e mostra a recusa da API no campo", a
   await userEvent.type(screen.getByLabelText("Repita a nova senha"), "senha-nova-longa");
   await userEvent.click(screen.getByRole("button", { name: "Trocar senha" }));
   expect(await screen.findByText("Senha atual incorreta.")).toBeVisible();
+});
+
+it("cadastro exige o aceite e depois manda olhar o e-mail", async () => {
+  const fetch = responder(202, { message: "ok" });
+  montar(<FormularioCadastro urlTermos="https://x.test/termos" />);
+  await userEvent.type(screen.getByLabelText("Empresa"), "Nova");
+  await userEvent.type(screen.getByLabelText("Seu nome"), "Duda");
+  await userEvent.type(screen.getByLabelText("E-mail"), "duda@nova.test");
+  await userEvent.type(screen.getByLabelText("Senha"), "senha-bem-longa");
+  await userEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+  expect(await screen.findByText("É preciso aceitar os termos.")).toBeVisible();
+  expect(fetch).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("checkbox"));
+  await userEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("duda@nova.test");
+});
+
+it("confirmar só chama a API depois do clique e mostra link vencido", async () => {
+  const fetch = responder(410, { message: "Este link venceu ou já foi usado." });
+  montar(<ConfirmarCadastro token="abc" />);
+  expect(fetch).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Confirmar cadastro" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Este link venceu ou já foi usado.");
+});
+
+it("redefinir envia o e-mail e o token do link", async () => {
+  const fetch = responder(204);
+  montar(<FormularioRedefinir email="a@b.com" token="t1" />);
+  await userEvent.type(screen.getByLabelText("Nova senha"), "senha-nova-longa");
+  await userEvent.type(screen.getByLabelText("Repita a nova senha"), "senha-nova-longa");
+  await userEvent.click(screen.getByRole("button", { name: "Salvar senha" }));
+  await waitFor(() => expect(roteador.replace).toHaveBeenCalledWith("/entrar"));
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ email: "a@b.com", token: "t1", senha: "senha-nova-longa" });
+});
+
+const plano = { id: 3, nome: "Básico", preco: 99.9, limite_usuarios: 2 };
+const assinatura: Assinatura = { situacao: "teste", acesso_ate: "2026-12-31", plano: null, recorrente: false, documento_informado: false, pagamento_online: true, planos: [plano], pagamentos: [] };
+
+it("assinar pede o documento e uma confirmação com o valor", async () => {
+  const fetch = responder(200, { data: {} });
+  montar(<PainelAssinatura assinatura={assinatura} admin />);
+  expect(screen.getByRole("button", { name: "Assinar plano Básico" })).toBeDisabled();
+  await userEvent.type(screen.getByLabelText("CNPJ ou CPF de quem paga"), "12.345.678/0001-95");
+  await userEvent.click(screen.getByRole("button", { name: "Assinar plano Básico" }));
+  expect(screen.getByRole("alertdialog")).toHaveTextContent(/R\$\s99,90/);
+  expect(fetch).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Assinar" }));
+  await waitFor(() => expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ plano_id: 3, documento: "12.345.678/0001-95" }));
+});
+
+it("só cobrança em aberto tem botão de pagar, e sem pagamento pela internet não há como assinar", () => {
+  const p = { valor: 99.9, vencimento: "2026-12-31", url: "https://asaas.test/i/1" };
+  montar(<PainelAssinatura admin assinatura={{ ...assinatura, pagamento_online: false, pagamentos: [{ ...p, id: 1, status: "pendente" }, { ...p, id: 2, status: "pago" }] }} />);
+  expect(screen.getAllByRole("link", { name: "Pagar" })).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: /Assinar/ })).not.toBeInTheDocument();
+});
+
+it("abrir o cadastro sem termos é barrado na tela", async () => {
+  const fetch = responder(200, { data: {} });
+  montar(<Comercial config={{ cadastro_aberto: false, dias_teste: 14, url_termos: null, pagamento_online: false }} planos={[]} />);
+  await userEvent.click(screen.getByRole("switch", { name: "Cadastro aberto" }));
+  await userEvent.click(screen.getByRole("button", { name: "Salvar cadastro" }));
+  expect(await screen.findByText("Informe o endereço dos termos para abrir o cadastro.")).toBeVisible();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("envia o arquivo do documento sem fixar o tipo do conteúdo, e barra o grande demais", async () => {
+  const fetch = responder(200, { data: {} });
+  montar(<DocumentosDaEmpresa data={[{ id: 4, tipo: "fgts", nome: "FGTS", descricao: null, validade: null, situacao: "valido", arquivo: null }]} tipos={[]} admin />);
+  const entrada = screen.getByLabelText("Arquivo de FGTS");
+  const grande = new File(["x"], "g.pdf", { type: "application/pdf" });
+  Object.defineProperty(grande, "size", { value: 11 * 1024 * 1024 });
+  await userEvent.upload(entrada, grande);
+  expect(fetch).not.toHaveBeenCalled();
+  await userEvent.upload(entrada, new File(["x"], "crf.pdf", { type: "application/pdf" }));
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  const [rota, opcoes] = fetch.mock.calls[0];
+  expect(rota).toBe("/api/v1/documentos/4/arquivo");
+  expect(opcoes.body.get("arquivo").name).toBe("crf.pdf");
+  expect(opcoes.headers).not.toHaveProperty("Content-Type");
 });

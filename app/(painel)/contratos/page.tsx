@@ -1,6 +1,7 @@
 import { Scale } from "lucide-react";
 import type { Metadata } from "next";
 import { Estado } from "@/components/base/estado";
+import { Exportar } from "@/components/base/exportar";
 import { Paginacao } from "@/components/base/paginacao";
 import { Secao } from "@/components/base/secao";
 import { FiltrosContratos } from "@/features/contratos/filtros";
@@ -52,7 +53,7 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
             </Secao>
           </div>
           <section>
-            <h2 className="mb-3 text-lg font-semibold">{numero.format(pagina.meta.total)} {pagina.meta.total === 1 ? "contrato" : "contratos"}</h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{numero.format(pagina.meta.total)} {pagina.meta.total === 1 ? "contrato" : "contratos"}</h2><Exportar rota="contratos/exportar" consulta={consulta} total={pagina.meta.total} /></div>
             <ul className="divide-y overflow-hidden rounded-lg border bg-card">
               {pagina.data.map((c) => (
                 <li key={c.id} className="grid gap-x-6 gap-y-1 px-4 py-4 text-sm sm:grid-cols-[1fr_auto] sm:px-5">

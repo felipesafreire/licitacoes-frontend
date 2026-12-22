@@ -13,6 +13,12 @@ export const formatarDataHora = (iso: string | null) => (iso ? dataHora.format(n
 /** Aceita data pura (AAAA-MM-DD) sem deslocar o dia pelo fuso. */
 export const formatarData = (iso: string | null) => (iso ? soData.format(new Date(iso.length === 10 ? `${iso}T12:00:00-03:00` : iso)) : "Não informada");
 
+/** Dias que restam até `ate` (AAAA-MM-DD), contando pelo calendário de Brasília. Hoje é 0; negativo já passou. */
+export function diasAte(ate: string, agora = new Date()): number {
+  const hoje = agora.toLocaleDateString("en-CA", { timeZone: FUSO });
+  return Math.round((Date.parse(ate) - Date.parse(hoje)) / 86_400_000);
+}
+
 export function formatarCnpj(cnpj: string): string {
   return /^\d{14}$/.test(cnpj) ? cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : cnpj;
 }

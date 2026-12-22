@@ -9,7 +9,8 @@ export interface Usuario {
   admin: boolean;
   /** Cuida da instalação inteira: IA, palavras-chave, coleta e empresas. */
   operador: boolean;
-  empresa: { id: number; nome: string };
+  /** `acesso_ate` null é acesso sem prazo. */
+  empresa: { id: number; nome: string; acesso_ate: string | null };
 }
 
 export interface Licitacao {
@@ -189,6 +190,7 @@ export interface Atestado {
   cliente: string;
   meses: number | null;
   categorias: Categoria[];
+  arquivo: string | null;
 }
 
 export interface Notificacoes {
@@ -266,7 +268,8 @@ export interface ItemChecklist extends Origem {
   origem: "edital" | "padrao" | "manual";
   concluido: boolean;
   prazo: string | null;
-  na_empresa: { situacao: SituacaoDocumento; validade: string | null } | null;
+  /** `documento_id` só vem quando há arquivo para baixar. */
+  na_empresa: { situacao: SituacaoDocumento; validade: string | null; documento_id: number | null } | null;
 }
 
 export interface Participacao {
@@ -297,6 +300,7 @@ export interface DocumentoEmpresa {
   descricao: string | null;
   validade: string | null;
   situacao: SituacaoDocumento;
+  arquivo: string | null;
 }
 
 export interface Documentos {
@@ -317,4 +321,45 @@ export interface Empresa {
   nome: string;
   ativa: boolean;
   usuarios: number;
+  plano_id: number | null;
+  plano: string | null;
+  acesso_ate: string | null;
+  recorrente: boolean;
+}
+
+export interface Plano {
+  id: number;
+  nome: string;
+  preco: number;
+  limite_usuarios: number | null;
+  ativo: boolean;
+}
+
+export type PlanoAVenda = Omit<Plano, "ativo">;
+
+export interface Cadastro {
+  aberto: boolean;
+  dias_teste: number;
+  url_termos: string | null;
+  planos: PlanoAVenda[];
+}
+
+export interface ConfiguracaoComercial {
+  cadastro_aberto: boolean;
+  dias_teste: number;
+  url_termos: string | null;
+  pagamento_online: boolean;
+}
+
+export type StatusPagamento = "pendente" | "vencido" | "pago" | "contestado" | "estornado" | "cancelado";
+
+export interface Assinatura {
+  situacao: "livre" | "teste" | "ativa" | "vencida";
+  acesso_ate: string | null;
+  plano: PlanoAVenda | null;
+  recorrente: boolean;
+  documento_informado: boolean;
+  pagamento_online: boolean;
+  planos: PlanoAVenda[];
+  pagamentos: { id: number; status: StatusPagamento; valor: number; vencimento: string; url: string | null }[];
 }

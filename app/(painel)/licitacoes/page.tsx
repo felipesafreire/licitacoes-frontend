@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Estado } from "@/components/base/estado";
+import { Exportar } from "@/components/base/exportar";
 import { Paginacao } from "@/components/base/paginacao";
 import { Button } from "@/components/ui/button";
 import { comParametro, montarConsulta, type Parametros } from "@/features/licitacoes/consulta";
@@ -24,9 +25,12 @@ export default async function Licitacoes({ searchParams }: { searchParams: Promi
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">Licitações</h1>
-        <p className="text-sm text-muted-foreground tabular-nums" role="status">{numero.format(pagina.meta.total)} {pagina.meta.total === 1 ? "encontrada" : "encontradas"}</p>
+        <div className="flex items-center gap-3">
+          <p className="text-sm text-muted-foreground tabular-nums" role="status">{numero.format(pagina.meta.total)} {pagina.meta.total === 1 ? "encontrada" : "encontradas"}</p>
+          <Exportar rota="contratacoes/exportar" consulta={consulta} total={pagina.meta.total} />
+        </div>
       </div>
       <Filtros consulta={consulta.toString()} />
       {pagina.data.length === 0 ? (

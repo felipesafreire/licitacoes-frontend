@@ -11,15 +11,22 @@ import { Secao } from "@/components/base/secao";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api/cliente";
-import type { Empresa } from "@/lib/api/tipos";
+import type { Empresa, Plano } from "@/lib/api/tipos";
+import { formatarData } from "@/lib/formato";
 import { useSalvar } from "@/lib/usar-salvar";
 
 const nome = z.string().trim().min(1, "Informe o nome.");
 const nova = z.object({ nome, admin_nome: nome, admin_email: z.email("Informe um e-mail válido."), admin_senha: z.string().min(12, "Use pelo menos 12 caracteres.") });
-const existente = z.object({ nome, ativa: z.boolean() });
+const existente = z.object({
+  nome,
+  ativa: z.boolean(),
+  plano_id: z.string().transform((v) => (v === "nenhum" ? null : Number(v))),
+  acesso_ate: z.string().transform((v) => v || null),
+});
 
-export function Empresas({ empresas, minha }: { empresas: Empresa[]; minha: number }) {
+export function Empresas({ empresas, planos, minha }: { empresas: Empresa[]; planos: Plano[]; minha: number }) {
   const [editando, setEditando] = useState<Empresa | "nova" | null>(null);
   const fechar = () => setEditando(null);
 
@@ -31,6 +38,7 @@ export function Empresas({ empresas, minha }: { empresas: Empresa[]; minha: numb
             <div className="min-w-0 text-sm">
               <p className="font-semibold break-words">{e.nome}{e.id === minha && " (a sua)"}</p>
               <p className="mt-1 text-muted-foreground">{e.usuarios} {e.usuarios === 1 ? "pessoa" : "pessoas"}{!e.ativa && <span className="font-medium text-alerta">, desativada</span>}</p>
+              <p className="mt-1 text-muted-foreground">{[e.plano, e.acesso_ate ? `acesso até ${formatarData(e.acesso_ate)}` : "acesso sem prazo", e.recorrente && "cobrança mensal ligada"].filter(Boolean).join(", ")}</p>
             </div>
             <Button variant="ghost" size="icon" aria-label={`Editar ${e.nome}`} onClick={() => setEditando(e)}><Pencil /></Button>
           </li>
@@ -39,8 +47,8 @@ export function Empresas({ empresas, minha }: { empresas: Empresa[]; minha: numb
       <Button variant="outline" onClick={() => setEditando("nova")}><Plus /> Adicionar empresa</Button>
       <Dialog open={editando !== null} onOpenChange={(aberto) => !aberto && fechar()}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader><DialogTitle>{editando === "nova" ? "Adicionar empresa" : "Editar empresa"}</DialogTitle><DialogDescription>{editando === "nova" ? "Crie também a primeira pessoa, que administra a empresa." : "Desativar bloqueia o acesso de toda a equipe e para os alertas. Nada é apagado."}</DialogDescription></DialogHeader>
-          {editando === "nova" ? <NovaEmpresa fechar={fechar} /> : editando && <EditarEmpresa empresa={editando} propria={editando.id === minha} fechar={fechar} />}
+          <DialogHeader><DialogTitle>{editando === "nova" ? "Adicionar empresa" : "Editar empresa"}</DialogTitle><DialogDescription>{editando === "nova" ? "Crie também a primeira pessoa, que administra a empresa." : "Desativar bloqueia o acesso de toda a equipe e para os alertas e a cobrança. Nada é apagado."}</DialogDescription></DialogHeader>
+          {editando === "nova" ? <NovaEmpresa fechar={fechar} /> : editando && <EditarEmpresa empresa={editando} planos={planos} propria={editando.id === minha} fechar={fechar} />}
         </DialogContent>
       </Dialog>
     </Secao>
@@ -65,13 +73,22 @@ function NovaEmpresa({ fechar }: { fechar: () => void }) {
   );
 }
 
-function EditarEmpresa({ empresa, propria, fechar }: { empresa: Empresa; propria: boolean; fechar: () => void }) {
-  const { register, control, handleSubmit, setError, formState: { errors } } = useForm({ resolver: zodResolver(existente), defaultValues: { nome: empresa.nome, ativa: empresa.ativa } });
+function EditarEmpresa({ empresa, planos, propria, fechar }: { empresa: Empresa; planos: Plano[]; propria: boolean; fechar: () => void }) {
+  const { register, control, handleSubmit, setError, formState: { errors } } = useForm({ resolver: zodResolver(existente), defaultValues: { nome: empresa.nome, ativa: empresa.ativa, plano_id: String(empresa.plano_id ?? "nenhum"), acesso_ate: empresa.acesso_ate ?? "" } as z.input<typeof existente> });
   const salvar = useSalvar((d: z.output<typeof existente>) => api("PUT", `empresas/${empresa.id}`, d), { sucesso: "Empresa salva.", setError, aoConcluir: fechar });
 
   return (
     <form onSubmit={handleSubmit((d) => salvar.mutate(d))} noValidate className="space-y-5">
       <Campo id="nome" rotulo="Nome da empresa" erro={errors.nome?.message}><Input maxLength={200} {...ariaCampo("nome", errors.nome?.message)} {...register("nome")} /></Campo>
+      <Campo id="plano_id" rotulo="Plano" erro={errors.plano_id?.message}>
+        <Controller control={control} name="plano_id" render={({ field }) => (
+          <Select value={field.value} onValueChange={field.onChange}>
+            <SelectTrigger id="plano_id" className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="nenhum">Nenhum</SelectItem>{planos.map((p) => <SelectItem key={p.id} value={String(p.id)}>{p.nome}</SelectItem>)}</SelectContent>
+          </Select>
+        )} />
+      </Campo>
+      <Campo id="acesso_ate" rotulo="Acesso até" ajuda="Em branco, o acesso não tem prazo. Pagamentos pela internet ajustam esta data sozinhos." erro={errors.acesso_ate?.message}><Input type="date" {...ariaCampo("acesso_ate", errors.acesso_ate?.message)} {...register("acesso_ate")} /></Campo>
       {!propria && <Controller control={control} name="ativa" render={({ field }) => <Alternador id="ativa" rotulo="Empresa ativa" valor={field.value} onChange={field.onChange} />} />}
       <Button type="submit" size="lg" className="w-full" disabled={salvar.isPending}>{salvar.isPending ? "Salvando…" : "Salvar empresa"}</Button>
     </form>

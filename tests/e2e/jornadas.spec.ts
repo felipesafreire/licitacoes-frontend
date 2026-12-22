@@ -24,6 +24,62 @@ test("senha errada é recusada e a certa abre o painel", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Abertas no seu perfil" })).toBeVisible();
 });
 
+test("recuperar senha não diz se o e-mail tem conta", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByRole("link", { name: "Esqueci minha senha" }).click();
+  await expect(page.getByRole("heading", { name: "Esqueci minha senha" })).toBeVisible();
+  await page.getByLabel("E-mail").fill("ninguem@radar.example");
+  await page.getByRole("button", { name: "Enviar link" }).click();
+  await expect(page.getByRole("status")).toContainText("Se este e-mail tiver conta");
+});
+
+// Dependem do cadastro aberto e de uma empresa vencida, que só a API falsa oferece pronta.
+test.describe("cliente novo", () => {
+  test.skip(!!process.env.E2E_URL, "contra o ambiente completo, este caminho é conferido à parte");
+
+  test("cria a conta e confirma pelo link", async ({ page }) => {
+    await page.goto("/entrar");
+    await page.getByRole("link", { name: "Criar conta" }).click();
+    await expect(page.getByText("Teste por 14 dias")).toBeVisible();
+    await page.getByLabel("Empresa").fill("Softhouse Nova");
+    await page.getByLabel("Seu nome").fill("Duda");
+    await page.getByLabel("E-mail").fill("duda@radar.example");
+    await page.getByLabel("Senha").fill("senha-bem-longa");
+    await page.getByRole("checkbox").click();
+    await page.getByRole("button", { name: "Criar conta" }).click();
+    await expect(page.getByRole("status")).toContainText("duda@radar.example");
+    await page.goto("/confirmar?token=bom");
+    await page.getByRole("button", { name: "Confirmar cadastro" }).click();
+    await expect(page.getByRole("status")).toContainText("Conta criada");
+  });
+
+  test("link de senha vencido oferece outro", async ({ page }) => {
+    await page.goto("/redefinir?email=a%40b.com&token=velho");
+    await page.getByLabel("Nova senha", { exact: true }).fill("senha-nova-longa");
+    await page.getByLabel("Repita a nova senha").fill("senha-nova-longa");
+    await page.getByRole("button", { name: "Salvar senha" }).click();
+    await expect(page.getByRole("link", { name: "Pedir outro link" })).toBeVisible();
+  });
+
+  test("com o teste vencido só vê a assinatura, assina e cancela", async ({ page }) => {
+    await page.goto("/entrar");
+    await page.getByLabel("E-mail").fill("vencido@radar.example");
+    await page.getByLabel("Senha").fill("qualquer-senha");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page).toHaveURL(/aba=assinatura/);
+    await page.goto("/licitacoes?ordenar=score");
+    await expect(page).toHaveURL(/aba=assinatura/);
+    await page.getByLabel("CNPJ ou CPF de quem paga").fill("12.345.678/0001-95");
+    await page.getByRole("button", { name: "Assinar plano Básico" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Assinar" }).click();
+    await expect(page.getByRole("link", { name: "Pagar" })).toHaveAttribute("href", "https://asaas.example/i/1");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole("button", { name: "Cancelar assinatura" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cancelar assinatura" }).click();
+    await expect(page.getByText("Sem cobrança automática.")).toBeVisible();
+  });
+});
+
 test.describe("com sessão", () => {
   // Um login para todos: a API limita tentativas por minuto.
   let cookies: Cookie[] = [];
@@ -129,7 +185,7 @@ test.describe("com sessão", () => {
     await expect(page.getByRole("button", { name: "Tenho interesse" })).toBeVisible();
   });
 
-  test("cadastra e remove um documento da empresa", async ({ page }) => {
+  test("cadastra um documento com arquivo e remove", async ({ page }) => {
     await page.goto("/configuracoes?aba=documentos");
     await page.getByRole("button", { name: "Adicionar documento" }).click();
     await page.getByRole("combobox", { name: "Documento" }).click();
@@ -140,13 +196,15 @@ test.describe("com sessão", () => {
     await page.getByLabel("Válido até").fill("2030-01-31");
     await page.getByRole("button", { name: "Salvar documento" }).click();
     await expect(page.getByText("Válido até 31/01/2030")).toBeVisible();
+    await page.getByLabel("Arquivo de Alvará de teste", { exact: true }).setInputFiles({ name: "alvara.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") });
+    await expect(page.getByRole("link", { name: "alvara.pdf" })).toBeVisible();
     await page.getByRole("button", { name: "Remover Alvará de teste" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Remover" }).click();
     await expect(page.getByText("Alvará de teste")).toBeHidden();
   });
 
   test("nenhuma página rola para os lados", async ({ page }) => {
-    for (const caminho of ["/", "/licitacoes?ordenar=score", "/participacoes", ...["perfil", "documentos", "alertas", "usuarios", "ia", "palavras", "sincronizacoes", "empresas", "conta"].map((a) => `/configuracoes?aba=${a}`)]) {
+    for (const caminho of ["/", "/licitacoes?ordenar=score", "/participacoes", ...["perfil", "documentos", "alertas", "usuarios", "ia", "palavras", "sincronizacoes", "empresas", "comercial", "conta"].map((a) => `/configuracoes?aba=${a}`)]) {
       await page.goto(caminho);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }

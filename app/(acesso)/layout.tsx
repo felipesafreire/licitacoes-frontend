@@ -1,17 +1,13 @@
-import type { Metadata } from "next";
+import Link from "next/link";
 import { Marca } from "@/components/base/marca";
-import { FormularioLogin } from "@/features/auth/formulario-login";
 
-export const metadata: Metadata = { title: "Entrar" };
-
-export default function Entrar() {
+export default function AcessoLayout({ children }: { children: React.ReactNode }) {
   return (
     <main className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
       <div className="flex flex-col justify-center px-6 py-12 sm:px-16">
         <div className="mx-auto w-full max-w-sm">
-          <Marca />
-          <h1 className="mt-12 text-2xl font-bold tracking-tight">Entrar</h1>
-          <FormularioLogin />
+          <Link href="/entrar"><Marca /></Link>
+          <div className="mt-12">{children}</div>
         </div>
       </div>
       <div className="hidden bg-primary p-16 text-primary-foreground lg:flex lg:flex-col lg:justify-end" aria-hidden>

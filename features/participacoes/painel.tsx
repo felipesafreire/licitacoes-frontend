@@ -123,6 +123,7 @@ function Checklist({ rota, itens }: { rota: string; itens: ItemChecklist[] }) {
                 <Label htmlFor={`item-${i.id}`} className={`leading-snug break-words ${marcado ? "text-muted-foreground line-through" : ""}`}>{i.descricao}</Label>
                 {i.prazo && <p className="mt-1">Até {formatarData(i.prazo)}</p>}
                 {empresa && <p className={`mt-1 ${empresa.alerta ? "font-medium text-alerta" : "text-muted-foreground"}`}>{empresa.texto}</p>}
+                {i.na_empresa?.documento_id && <a href={`/api/v1/documentos/${i.na_empresa.documento_id}/arquivo`} download className="mt-1 inline-block font-medium text-primary underline-offset-4 hover:underline">Baixar documento da empresa</a>}
                 <OrigemDoTrecho origem={i} />
               </div>
               <Confirmar titulo="Remover este item?" descricao="Ele sai do checklist de toda a equipe." acao="Remover" aoConfirmar={() => remover.mutate(i.id)}>

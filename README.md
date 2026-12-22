@@ -32,6 +32,8 @@ Para rodar os testes de ponta a ponta contra um ambiente completo, use uma conta
 E2E_URL=http://localhost:8080 E2E_EMAIL=... E2E_SENHA=... npm run e2e -- --project=computador   # depois, --project=celular
 ```
 
+Os testes usam as portas 4010 e 4011. Para rodar computador e celular ao mesmo tempo, dê outra porta a um deles com `E2E_PORTA=4020`.
+
 ## Organização
 
 | Pasta | Conteúdo |

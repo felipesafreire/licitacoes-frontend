@@ -1,4 +1,4 @@
-import type { CampoExigencia, Categoria, Etapa, Exigencia, GrupoRegra, MotivoIa, Peso, Sincronizacao } from "./api/tipos";
+import type { CampoExigencia, Categoria, Etapa, Exigencia, GrupoRegra, MotivoIa, Peso, Sincronizacao, StatusPagamento } from "./api/tipos";
 
 export const CATEGORIAS: Record<Categoria, string> = {
   desenvolvimento_sob_medida: "Desenvolvimento sob medida",
@@ -27,6 +27,8 @@ export const EXIGENCIAS: Record<CampoExigencia, string> = {
 export const RESPOSTAS: Record<Exigencia, string> = { sim: "Sim", nao: "Não", nao_identificado: "Não identificado" };
 
 export const ETAPAS: Record<Etapa, string> = { preparando: "Preparando proposta", enviada: "Proposta enviada", ganha: "Ganha", perdida: "Perdida", desistencia: "Desistência" };
+
+export const STATUS_PAGAMENTO: Record<StatusPagamento, string> = { pendente: "Aguardando pagamento", vencido: "Vencida", pago: "Paga", contestado: "Contestada no cartão", estornado: "Estornada", cancelado: "Cancelada" };
 
 export const PESOS: Record<Peso, string> = {
   software: "Software",

@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api/cliente";
+import { Anexo } from "./anexo";
 import type { DocumentoEmpresa, Documentos } from "@/lib/api/tipos";
 import { formatarData } from "@/lib/formato";
 import { useSalvar } from "@/lib/usar-salvar";
@@ -28,18 +29,19 @@ export function DocumentosDaEmpresa({ data: documentos, tipos, admin }: Document
   const remover = useSalvar((id: number) => api("DELETE", `documentos/${id}`), { sucesso: "Documento removido." });
 
   return (
-    <Secao titulo="Documentos da empresa" descricao="Informe o que a empresa tem em dia. O checklist de cada proposta avisa o que falta ou vence antes do encerramento. O radar guarda só a validade, não o arquivo.">
+    <Secao titulo="Documentos da empresa" descricao="Informe o que a empresa tem em dia. O checklist de cada proposta avisa o que falta ou vence antes do encerramento. Guarde também o arquivo, em PDF ou imagem de até 10 MB.">
       <ul className="divide-y">
         {documentos.map((d) => (
           <li key={d.id} className="flex items-start justify-between gap-4 py-4 first:pt-0">
             <div className="min-w-0 text-sm">
               <p className="font-semibold break-words">{d.nome}</p>
               <p className={`mt-1 ${d.situacao === "vencido" ? "font-medium text-critico" : "text-muted-foreground"}`}>{!d.validade ? "Sem validade informada" : `${d.situacao === "vencido" ? "Venceu" : "Válido até"} ${d.situacao === "vencido" ? "em " : ""}${formatarData(d.validade)}`}</p>
+              <Anexo tipo="documentos" id={d.id} nome={d.nome} arquivo={d.arquivo} admin={admin} />
             </div>
             {admin && (
               <div className="flex shrink-0">
                 <Button variant="ghost" size="icon" aria-label={`Editar ${d.nome}`} onClick={() => setEditando(d)}><Pencil /></Button>
-                <Confirmar titulo="Remover este documento?" descricao="Os checklists deixam de considerá-lo." acao="Remover" aoConfirmar={() => remover.mutate(d.id)}>
+                <Confirmar titulo="Remover este documento?" descricao="O arquivo também é apagado, e os checklists deixam de considerá-lo." acao="Remover" aoConfirmar={() => remover.mutate(d.id)}>
                   <Button variant="ghost" size="icon" aria-label={`Remover ${d.nome}`}><Trash2 /></Button>
                 </Confirmar>
               </div>

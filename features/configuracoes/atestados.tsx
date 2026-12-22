@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api/cliente";
+import { Anexo } from "./anexo";
 import type { Atestado, Categoria } from "@/lib/api/tipos";
 import { CATEGORIAS } from "@/lib/rotulos";
 import { useSalvar } from "@/lib/usar-salvar";
@@ -38,11 +39,12 @@ export function Atestados({ atestados, admin }: { atestados: Atestado[]; admin: 
               <p className="font-semibold break-words">{a.descricao}</p>
               <p className="mt-1 text-muted-foreground">{a.cliente}{a.meses && `, ${a.meses} ${a.meses === 1 ? "mês" : "meses"}`}</p>
               <p className="mt-1 text-muted-foreground">{a.categorias.map((c) => CATEGORIAS[c]).join(", ")}</p>
+              <Anexo tipo="atestados" id={a.id} nome={a.descricao} arquivo={a.arquivo} admin={admin} />
             </div>
             {admin && (
               <div className="flex shrink-0">
                 <Button variant="ghost" size="icon" aria-label={`Editar ${a.descricao}`} onClick={() => setEditando(a)}><Pencil /></Button>
-                <Confirmar titulo="Remover este atestado?" descricao="As notas serão recalculadas sem ele." acao="Remover" aoConfirmar={() => remover.mutate(a.id)}>
+                <Confirmar titulo="Remover este atestado?" descricao="O arquivo também é apagado, e as notas serão recalculadas sem ele." acao="Remover" aoConfirmar={() => remover.mutate(a.id)}>
                   <Button variant="ghost" size="icon" aria-label={`Remover ${a.descricao}`}><Trash2 /></Button>
                 </Confirmar>
               </div>
