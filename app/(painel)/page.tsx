@@ -25,6 +25,7 @@ export default async function PaginaPainel() {
   ];
   const servicos: [string, boolean, string][] = [
     ["Processamento", p.servicos.worker, p.servicos.worker ? `${numero.format(p.servicos.filas)} tarefas na fila` : "Parado"],
+    ["Leitura de editais", p.servicos.leitor, p.servicos.leitor ? "Ativa" : "Parada"],
     ["Agendador", p.servicos.agendador, p.servicos.agendador ? "Ativo" : "Parado"],
     ["Sincronização", p.servicos.sincronizacoes_com_falha === 0, p.servicos.sincronizacoes_com_falha ? `${p.servicos.sincronizacoes_com_falha} com falha` : p.ultima_sincronizacao ? `Última em ${formatarDataHora(p.ultima_sincronizacao)}` : "Ainda não rodou"],
     ["Classificação por IA", !p.ia.impedimento, p.ia.impedimento ? "Indisponível" : "Ativa"],
@@ -70,7 +71,7 @@ export default async function PaginaPainel() {
       </div>
 
       <Secao titulo="Funcionamento do radar">
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {servicos.map(([nome, ok, detalhe]) => (
             <li key={nome} className="flex gap-2 text-sm">
               {ok ? <CircleCheck className="size-5 shrink-0 text-primary" aria-label="Funcionando" /> : <CircleAlert className="size-5 shrink-0 text-alerta" aria-label="Atenção" />}

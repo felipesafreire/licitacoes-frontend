@@ -1,6 +1,6 @@
 "use client";
 
-import { FileSearch, Gauge, LogOut, Scale, Settings } from "lucide-react";
+import { ClipboardList, FileSearch, Gauge, LogOut, Scale, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { Marca } from "./marca";
 const ITENS = [
   { href: "/", nome: "Painel", icone: Gauge },
   { href: "/licitacoes", nome: "Licitações", icone: FileSearch },
+  { href: "/participacoes", nome: "Propostas", icone: ClipboardList },
   { href: "/contratos", nome: "Contratos", icone: Scale },
   { href: "/configuracoes", nome: "Ajustes", icone: Settings },
 ];

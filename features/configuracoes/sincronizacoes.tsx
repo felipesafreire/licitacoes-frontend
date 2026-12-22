@@ -14,7 +14,7 @@ import { MODALIDADES, TIPOS_SYNC } from "@/lib/rotulos";
 
 const STATUS: Record<Sincronizacao["status"], string> = { pendente: "Na fila", executando: "Em andamento", concluido: "Concluída", falhou: "Falhou" };
 
-export function Sincronizacoes({ pagina, admin }: { pagina: Pagina<Sincronizacao>; admin: boolean }) {
+export function Sincronizacoes({ pagina, operador }: { pagina: Pagina<Sincronizacao>; operador: boolean }) {
   const router = useRouter();
   const iniciar = useMutation({
     mutationFn: () => api<{ message: string }>("POST", "sincronizacoes"),
@@ -24,7 +24,7 @@ export function Sincronizacoes({ pagina, admin }: { pagina: Pagina<Sincronizacao
 
   return (
     <Secao titulo="Consultas ao PNCP" descricao="Cada linha é a consulta de um dia e uma modalidade. O radar roda sozinho duas vezes por dia.">
-      {admin && <Button variant="outline" className="mb-4" disabled={iniciar.isPending} onClick={() => iniciar.mutate()}><RefreshCw /> Consultar hoje agora</Button>}
+      {operador && <Button variant="outline" className="mb-4" disabled={iniciar.isPending} onClick={() => iniciar.mutate()}><RefreshCw /> Consultar hoje agora</Button>}
       {pagina.data.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma consulta feita ainda.</p>}
       <ul className="mb-5 divide-y text-sm">
         {pagina.data.map((s) => (

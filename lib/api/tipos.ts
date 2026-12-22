@@ -7,6 +7,8 @@ export interface Usuario {
   nome: string;
   email: string;
   admin: boolean;
+  /** Cuida da instalação inteira: IA, palavras-chave, coleta e empresas. */
+  operador: boolean;
   empresa: { id: number; nome: string };
 }
 
@@ -39,18 +41,50 @@ export type CampoExigencia =
   | "exige_visita_presencial"
   | "exige_registro_especifico"
   | "beneficio_me_epp_local"
-  | "cabe_me";
+  | "cabe_me"
+  | "exige_visita_tecnica"
+  | "exige_presencial"
+  | "exclusivo_me_epp"
+  | "margem_preferencia"
+  | "prazo_execucao"
+  | "data_sessao"
+  | "tempo_experiencia";
 
-export interface Classificacao extends Record<CampoExigencia, Exigencia> {
+/** De onde saiu a informação. `pagina` é null quando o formato não tem páginas. */
+export interface Origem {
+  trecho: string | null;
+  documento: string | null;
+  pagina: number | null;
+}
+
+export interface ExigenciaDetalhada extends Origem {
+  campo: CampoExigencia;
+  /** null nos campos que são um dado (prazo, data), e não uma pergunta de sim ou não. */
+  valor: Exigencia | null;
+  detalhe: string | null;
+  fonte: "ia" | "edital" | null;
+}
+
+export interface ArquivoLicitacao {
+  id: number;
+  titulo: string;
+  tipo: string | null;
+  url: string | null;
+  leitura: "lendo" | "lido" | "falhou" | null;
+  leitura_erro: string | null;
+  copia: boolean;
+  documentos: { nome: string; paginas_ocr: number; paginas_sem_texto: number }[];
+}
+
+export interface Classificacao {
   resumo: string | null;
   motivo_score: string | null;
   score_aderencia: number;
   complexidade_estimada: string;
-  atestado_detalhe: string | null;
-  registro_detalhe: string | null;
   modelo: string;
   versao_prompt: string;
-  evidencias: Partial<Record<CampoExigencia, string>>;
+  resumo_edital: string | null;
+  requisitos_eliminatorios: (Origem & { requisito: string })[];
   classificada_em: string;
 }
 
@@ -75,7 +109,10 @@ export interface LicitacaoDetalhe extends Licitacao {
     valor_total: string | null;
     beneficio: string | null;
   }[];
-  arquivos: { titulo: string; tipo: string | null; url: string | null }[];
+  arquivos: ArquivoLicitacao[];
+  portal_origem: string | null;
+  leitura: { status: "ok" | "sem_texto"; lida_em: string } | null;
+  exigencias_detalhadas: ExigenciaDetalhada[];
   classificacao: Classificacao | null;
 }
 
@@ -117,8 +154,8 @@ export interface Painel {
   evolucao: { dia: string; total: number }[];
   melhores: Licitacao[];
   ultima_sincronizacao: string | null;
-  ia: { impedimento: MotivoIa; gasto_hoje_usd: number; gasto_mes_usd: number };
-  servicos: { worker: boolean; agendador: boolean; filas: number; sincronizacoes_com_falha: number };
+  ia: { impedimento: MotivoIa; gasto_hoje_usd: number | null; gasto_mes_usd: number | null };
+  servicos: { worker: boolean; leitor: boolean; agendador: boolean; filas: number; sincronizacoes_com_falha: number };
 }
 
 export interface Municipio {
@@ -157,11 +194,9 @@ export interface Atestado {
 export interface Notificacoes {
   email_ativo: boolean;
   emails: string[];
-  telegram_ativo: boolean;
-  telegram_chat_id: string | null;
   alerta_imediato: boolean;
   resumo_diario: boolean;
-  telegram_configurado: boolean;
+  lembretes: boolean;
 }
 
 export interface ConfiguracaoIa {
@@ -219,4 +254,67 @@ export interface Contrato {
 export interface ResumoContratos {
   precos: { categoria: Categoria; contratos: number; quartil_1: number; mediana: number; quartil_3: number }[];
   fornecedores: { nome: string; contratos: number; valor_total: number | null }[];
+}
+
+export type Etapa = "preparando" | "enviada" | "ganha" | "perdida" | "desistencia";
+export type SituacaoDocumento = "valido" | "vencido" | "vence_antes" | "ausente";
+
+export interface ItemChecklist extends Origem {
+  id: number;
+  tipo: string;
+  descricao: string;
+  origem: "edital" | "padrao" | "manual";
+  concluido: boolean;
+  prazo: string | null;
+  na_empresa: { situacao: SituacaoDocumento; validade: string | null } | null;
+}
+
+export interface Participacao {
+  id: number;
+  etapa: Etapa;
+  valor_proposta: number | null;
+  responsavel: { id: number; nome: string } | null;
+  observacao: string | null;
+  atualizada_em: string;
+  itens: ItemChecklist[];
+}
+
+export interface RespostaParticipacao {
+  data: Participacao | null;
+  equipe: { id: number; nome: string }[];
+}
+
+export interface ParticipacaoResumo extends Omit<Participacao, "itens"> {
+  itens_total: number;
+  itens_pendentes: number;
+  licitacao: Pick<Licitacao, "id" | "objeto" | "orgao" | "municipio" | "uf" | "valor_estimado" | "data_encerramento" | "aberta">;
+}
+
+export interface DocumentoEmpresa {
+  id: number;
+  tipo: string;
+  nome: string;
+  descricao: string | null;
+  validade: string | null;
+  situacao: SituacaoDocumento;
+}
+
+export interface Documentos {
+  data: DocumentoEmpresa[];
+  tipos: { valor: string; nome: string }[];
+}
+
+export interface Pessoa {
+  id: number;
+  nome: string;
+  email: string;
+  admin: boolean;
+  ativo: boolean;
+}
+
+export interface Empresa {
+  id: number;
+  nome: string;
+  ativa: boolean;
+  usuarios: number;
 }

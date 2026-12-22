@@ -1,4 +1,4 @@
-import type { CampoExigencia, Categoria, Exigencia, GrupoRegra, MotivoIa, Peso, Sincronizacao } from "./api/tipos";
+import type { CampoExigencia, Categoria, Etapa, Exigencia, GrupoRegra, MotivoIa, Peso, Sincronizacao } from "./api/tipos";
 
 export const CATEGORIAS: Record<Categoria, string> = {
   desenvolvimento_sob_medida: "Desenvolvimento sob medida",
@@ -15,9 +15,18 @@ export const EXIGENCIAS: Record<CampoExigencia, string> = {
   exige_registro_especifico: "Registro em órgão específico",
   beneficio_me_epp_local: "Benefício para ME/EPP da região",
   cabe_me: "Microempresa pode participar",
+  exige_visita_tecnica: "Visita técnica",
+  exige_presencial: "Atendimento presencial",
+  exclusivo_me_epp: "Exclusiva para ME/EPP",
+  margem_preferencia: "Margem de preferência",
+  prazo_execucao: "Prazo de execução",
+  data_sessao: "Data da sessão",
+  tempo_experiencia: "Tempo mínimo de experiência",
 };
 
 export const RESPOSTAS: Record<Exigencia, string> = { sim: "Sim", nao: "Não", nao_identificado: "Não identificado" };
+
+export const ETAPAS: Record<Etapa, string> = { preparando: "Preparando proposta", enviada: "Proposta enviada", ganha: "Ganha", perdida: "Perdida", desistencia: "Desistência" };
 
 export const PESOS: Record<Peso, string> = {
   software: "Software",

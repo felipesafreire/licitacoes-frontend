@@ -13,19 +13,31 @@ const base = (id, objeto, extra = {}) => ({
   exigencias: { atestado: "sim", prova_conceito: ni, visita_presencial: "nao" }, interesse: null, favorito: false, ...extra,
 });
 const licitacoes = [base(1, "Desenvolvimento de sistema web de protocolo"), base(2, "Manutenção do site institucional", { score: 61, categoria: "site_portal_hospedagem", valor_estimado: null })];
-const usuario = { id: 1, nome: "Pessoa de Teste", email: "teste@radar.example", admin: true, empresa: { id: 1, nome: "Empresa de Teste" } };
+const usuario = { id: 1, nome: "Pessoa de Teste", email: "teste@radar.example", admin: true, operador: true, empresa: { id: 1, nome: "Empresa de Teste" } };
 const pesos = { software: 35, regiao: 15, valor: 10, prazo: 10, complexidade: 10, exigencias: 10, presencial: 5, atestados: 5 };
 let perfil = { brasil_todo: true, municipios: [{ codigo_ibge: 3504008, nome: "Assis", uf: "SP" }], raio_km: 60, valor_min: null, valor_max: null, categorias: ["desenvolvimento_sob_medida"], modalidades: [], somente_abertas: true, ocultar_atestado: false, ocultar_prova_conceito: false, ocultar_presencial: false, score_minimo_alerta: 60, pesos };
 const anotacoes = [];
+let participacao = null;
+const tipos = [{ valor: "fgts", nome: "Certificado de regularidade do FGTS (CRF)" }, { valor: "outro", nome: "Outro" }];
+let documentos = [];
+const pessoas = [{ id: 1, nome: usuario.nome, email: usuario.email, admin: true, ativo: true }];
+const trecho = (t, pagina) => ({ trecho: t, documento: "edital.pdf", pagina });
+const semTrecho = { trecho: null, documento: null, pagina: null };
 
 const painel = () => ({
   total: 2, novas: 2, abertas: 2, encerrando: 0, valor_abertas: 45000, por_categoria: [{ chave: "desenvolvimento_sob_medida", total: 1 }], por_uf: [{ chave: "SP", total: 2 }], evolucao: [{ dia: daqui(-1).slice(0, 10), total: 2 }],
-  melhores: licitacoes, ultima_sincronizacao: daqui(0), ia: { impedimento: null, gasto_hoje_usd: 0, gasto_mes_usd: 0 }, servicos: { worker: true, agendador: true, filas: 0, sincronizacoes_com_falha: 0 },
+  melhores: licitacoes, ultima_sincronizacao: daqui(0), ia: { impedimento: null, gasto_hoje_usd: 0, gasto_mes_usd: 0 }, servicos: { worker: true, leitor: true, agendador: true, filas: 0, sincronizacoes_com_falha: 0 },
 });
 const detalhe = (l) => ({
   ...l, orgao_cnpj: "00000000000191", unidade: null, processo: "1/2026", informacao_complementar: null, valor_homologado: null, registro_de_precos: false, data_abertura: null, link_pncp: "https://pncp.gov.br", link_origem: null,
-  score_parcelas: pesos, triagem: { categoria: l.categoria, termos: ["sistema web"] }, itens: [], arquivos: [],
-  classificacao: { resumo: null, motivo_score: "Pede desenvolvimento.", score_aderencia: 90, complexidade_estimada: "media", exige_atestado: "sim", exige_prova_conceito: ni, exige_visita_presencial: "nao", exige_registro_especifico: ni, beneficio_me_epp_local: ni, cabe_me: ni, atestado_detalhe: null, registro_detalhe: null, modelo: "teste", versao_prompt: "1", evidencias: { exige_atestado: "atestado de capacidade técnica" }, classificada_em: daqui(0) },
+  score_parcelas: pesos, triagem: { categoria: l.categoria, termos: ["sistema web"] }, itens: [], portal_origem: "Portal de teste", leitura: { status: "ok", lida_em: daqui(0) },
+  arquivos: [{ id: 1, titulo: "Edital", tipo: "Edital", url: "https://pncp.gov.br", leitura: "lido", leitura_erro: null, copia: true, documentos: [{ nome: "edital.pdf", paginas_ocr: 2, paginas_sem_texto: 0 }] }],
+  exigencias_detalhadas: [
+    { campo: "exige_atestado", valor: "sim", detalhe: null, fonte: "edital", ...trecho("A licitante deverá apresentar atestado de capacidade técnica.", 12) },
+    { campo: "exige_prova_conceito", valor: ni, detalhe: null, fonte: null, ...semTrecho },
+    { campo: "prazo_execucao", valor: null, detalhe: "90 dias", fonte: "edital", ...trecho("O prazo de execução será de 90 dias.", 3) },
+  ],
+  classificacao: { resumo: null, motivo_score: "Pede desenvolvimento.", score_aderencia: 90, complexidade_estimada: "media", resumo_edital: "Sistema web de protocolo em 90 dias.", requisitos_eliminatorios: [{ requisito: "Amostra em 5 dias", ...trecho("Será desclassificada a proposta sem amostra.", 9) }], modelo: "teste", versao_prompt: "1", classificada_em: daqui(0) },
 });
 
 function rotas(metodo, url, corpo) {
@@ -40,7 +52,39 @@ function rotas(metodo, url, corpo) {
     const data = licitacoes.filter((x) => x.objeto.toLowerCase().includes(q) && x.interesse !== "descartado");
     return { data, meta: { current_page: 1, last_page: 1, per_page: 20, total: data.length } };
   }
+  if (caminho === "participacoes") {
+    const p = participacao;
+    return { data: p ? [{ ...p, itens_total: p.itens.length, itens_pendentes: p.itens.filter((i) => !i.concluido).length, licitacao: licitacoes.find((x) => x.id === p.licitacao_id) }] : [] };
+  }
+  if (caminho.startsWith("checklist/")) {
+    const item = participacao?.itens.find((i) => i.id === Number(caminho.split("/")[1]));
+    return item ? { data: Object.assign(item, corpo) } : null;
+  }
+  if (caminho.startsWith("documentos")) {
+    if (metodo === "POST") documentos.push({ id: documentos.length + 1, ...corpo, nome: corpo.descricao ?? tipos.find((t) => t.valor === corpo.tipo).nome, situacao: "valido" });
+    if (metodo === "DELETE") documentos = documentos.filter((d) => d.id !== Number(caminho.split("/")[1]));
+    return { data: documentos, tipos };
+  }
+  if (caminho === "usuarios") return { data: pessoas };
+  if (caminho === "empresas") return { data: [{ ...usuario.empresa, ativa: true, usuarios: 1 }] };
+  if (caminho === "atestados" || caminho === "configuracoes/regras") return { data: [] };
+  if (caminho === "configuracoes/notificacoes") return { data: { email_ativo: false, emails: [], alerta_imediato: true, resumo_diario: true, lembretes: true } };
+  if (caminho === "configuracoes/ia") return { data: { ativa: true, modelo: "m", modelos: ["m"], limite_diario_usd: 1, limite_mensal_usd: 10, chave_configurada: true, impedimento: null, gasto_hoje_usd: 0, gasto_mes_usd: 0 } };
+  if (caminho === "sincronizacoes") return { data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } };
   if (!l) return null;
+  if (caminho.endsWith("/participacao/itens")) {
+    participacao.itens.push({ id: Date.now(), tipo: "outro", ...corpo, origem: "manual", concluido: false, na_empresa: null, ...semTrecho });
+    return { data: {} };
+  }
+  if (caminho.endsWith("/participacao")) {
+    if (metodo === "DELETE") participacao = null;
+    if (metodo === "PUT" && !participacao) l.interesse = "interessado";
+    if (metodo === "PUT") participacao = {
+      id: 1, licitacao_id: id, etapa: corpo.etapa, valor_proposta: corpo.valor_proposta ?? null, responsavel: corpo.responsavel_id ? usuario : null, observacao: corpo.observacao ?? null, atualizada_em: daqui(0),
+      itens: participacao?.itens ?? [{ id: 1, tipo: "fgts", descricao: "Certificado de regularidade do FGTS (CRF)", origem: "edital", concluido: false, prazo: null, na_empresa: { situacao: "ausente", validade: null }, ...trecho("Certificado de Regularidade do FGTS.", 7) }],
+    };
+    return { data: participacao?.licitacao_id === id ? participacao : null, equipe: [{ id: 1, nome: usuario.nome }] };
+  }
   if (caminho.endsWith("/historico")) return { data: { alteracoes: [], classificacoes: [] } };
   if (caminho.endsWith("/interesse")) { l.interesse = corpo.status; return { data: {} }; }
   if (caminho.endsWith("/favorito")) { l.favorito = corpo.favorito; return { data: {} }; }

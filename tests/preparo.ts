@@ -10,3 +10,10 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
+
+// O jsdom não tem ResizeObserver, que o Radix usa em caixas de marcação dentro de formulários.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};

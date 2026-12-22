@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { RotateCcw, Star, ThumbsUp, Trash2 } from "lucide-react";
+import { RotateCcw, ScanText, Star, ThumbsUp, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -61,4 +61,13 @@ export function BotaoReclassificar({ id }: { id: number }) {
     onError: avisarErro,
   });
   return <Button variant="outline" disabled={isPending} onClick={() => mutate()}><RotateCcw /> Reprocessar classificação</Button>;
+}
+
+export function BotaoLerEdital({ id, lido }: { id: number; lido: boolean }) {
+  const { mutate, isPending } = useMutation({
+    mutationFn: () => api("POST", `contratacoes/${id}/ler-edital`),
+    onSuccess: () => toast.success("Leitura na fila. Atualize a página em alguns minutos."),
+    onError: avisarErro,
+  });
+  return <Button variant="outline" disabled={isPending} onClick={() => mutate()}><ScanText /> {lido ? "Ler edital de novo" : "Ler edital agora"}</Button>;
 }

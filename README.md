@@ -26,10 +26,10 @@ npm test               # Vitest e Testing Library
 npm run build && npm run e2e
 ```
 
-Para rodar os testes de ponta a ponta contra um ambiente completo, use uma conta de teste: eles gravam uma anotação e mexem no perfil.
+Para rodar os testes de ponta a ponta contra um ambiente completo, use uma conta de teste: eles gravam uma anotação, mexem no perfil e criam e removem uma participação e um documento. A API aceita 5 logins por minuto: rode um projeto por vez.
 
 ```bash
-E2E_URL=http://localhost:8080 E2E_EMAIL=... E2E_SENHA=... npm run e2e -- --project=computador
+E2E_URL=http://localhost:8080 E2E_EMAIL=... E2E_SENHA=... npm run e2e -- --project=computador   # depois, --project=celular
 ```
 
 ## Organização
@@ -37,7 +37,7 @@ E2E_URL=http://localhost:8080 E2E_EMAIL=... E2E_SENHA=... npm run e2e -- --proje
 | Pasta | Conteúdo |
 |---|---|
 | `app` | Rotas. As páginas são Server Components e buscam os dados no servidor |
-| `features` | Partes de cada assunto: licitações, painel, contratos, configurações |
+| `features` | Partes de cada assunto: licitações, participações, painel, contratos, configurações |
 | `components/base` | Componentes próprios: nota, régua de prazo, estados vazios, navegação |
 | `components/ui` | Componentes gerados pelo shadcn/ui |
 | `lib/api` | Tipos da API e os dois clientes: `servidor.ts` e `cliente.ts` |

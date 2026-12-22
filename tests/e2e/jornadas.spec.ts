@@ -83,7 +83,11 @@ test.describe("com sessão", () => {
     await page.goto("/configuracoes");
     const raio = page.getByLabel("Raio em volta (km)");
     const antes = await raio.inputValue();
-    await raio.fill("75");
+    // Antes da hidratação, o React ainda pode repor o valor inicial por cima do digitado.
+    await expect(async () => {
+      await raio.fill("75");
+      await expect(raio).toHaveValue("75", { timeout: 300 });
+    }).toPass();
     await page.getByRole("button", { name: "Salvar perfil" }).click();
     await expect(page.getByText("Perfil salvo.")).toBeVisible();
     await page.reload();
@@ -93,8 +97,56 @@ test.describe("com sessão", () => {
     await expect(page.getByText("Perfil salvo.")).toBeVisible();
   });
 
+  test("participa, completa o checklist e acompanha em Propostas", async ({ page }) => {
+    await page.goto("/licitacoes?ordenar=score");
+    const objeto = await primeira(page).innerText();
+    await primeira(page).click();
+    await page.getByRole("button", { name: "Vou participar" }).click();
+    const checklist = page.getByRole("heading", { name: /Checklist de documentos \(0 de \d+\)/ });
+    await expect(checklist).toBeVisible();
+
+    await page.getByRole("checkbox", { name: /FGTS/ }).click();
+    await expect(page.getByRole("heading", { name: /Checklist de documentos \(1 de \d+\)/ })).toBeVisible();
+    await page.getByLabel("Novo item").fill("Procuração do representante");
+    await page.getByRole("button", { name: "Incluir" }).click();
+    await expect(page.getByRole("checkbox", { name: "Procuração do representante" })).toBeVisible();
+
+    await page.getByLabel("Valor da proposta (R$)").fill("45000.50");
+    await page.getByRole("button", { name: "Salvar participação" }).click();
+    await expect(page.getByText("Participação salva.")).toBeVisible();
+    const licitacao = page.url();
+    await page.goto("/participacoes");
+    await expect(page.getByRole("heading", { name: "Preparando proposta (1)" })).toBeVisible();
+    await expect(page.getByText("Proposta de R$ 45.000,50")).toBeVisible();
+    if (!process.env.E2E_URL) await expect(page.getByRole("link", { name: objeto })).toBeVisible();
+
+    await page.goto(licitacao);
+    await page.getByRole("button", { name: "Remover", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remover" }).click();
+    await expect(page.getByRole("button", { name: "Vou participar" })).toBeVisible();
+    // Participar marca interesse: devolve a licitação ao estado inicial.
+    await page.getByRole("button", { name: "Com interesse" }).click();
+    await expect(page.getByRole("button", { name: "Tenho interesse" })).toBeVisible();
+  });
+
+  test("cadastra e remove um documento da empresa", async ({ page }) => {
+    await page.goto("/configuracoes?aba=documentos");
+    await page.getByRole("button", { name: "Adicionar documento" }).click();
+    await page.getByRole("combobox", { name: "Documento" }).click();
+    await page.getByRole("option", { name: "Outro" }).click();
+    await page.getByRole("button", { name: "Salvar documento" }).click();
+    await expect(page.getByText("Diga qual é o documento.")).toBeVisible();
+    await page.getByLabel("Descrição").fill("Alvará de teste");
+    await page.getByLabel("Válido até").fill("2030-01-31");
+    await page.getByRole("button", { name: "Salvar documento" }).click();
+    await expect(page.getByText("Válido até 31/01/2030")).toBeVisible();
+    await page.getByRole("button", { name: "Remover Alvará de teste" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remover" }).click();
+    await expect(page.getByText("Alvará de teste")).toBeHidden();
+  });
+
   test("nenhuma página rola para os lados", async ({ page }) => {
-    for (const caminho of ["/", "/licitacoes?ordenar=score", "/configuracoes"]) {
+    for (const caminho of ["/", "/licitacoes?ordenar=score", "/participacoes", ...["perfil", "documentos", "alertas", "usuarios", "ia", "palavras", "sincronizacoes", "empresas", "conta"].map((a) => `/configuracoes?aba=${a}`)]) {
       await page.goto(caminho);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }

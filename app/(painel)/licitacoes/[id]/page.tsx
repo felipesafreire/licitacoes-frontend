@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, FileText } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,11 +8,13 @@ import { Nota } from "@/components/base/nota";
 import { ReguaPrazo } from "@/components/base/regua-prazo";
 import { Secao } from "@/components/base/secao";
 import { Button } from "@/components/ui/button";
-import { AcoesDeInteresse, BotaoFavorito, BotaoReclassificar } from "@/features/licitacoes/acoes";
+import { AcoesDeInteresse, BotaoFavorito, BotaoLerEdital, BotaoReclassificar } from "@/features/licitacoes/acoes";
 import { Anotacoes } from "@/features/licitacoes/anotacoes";
-import { Exigencias } from "@/features/licitacoes/exigencias";
+import { Arquivos } from "@/features/licitacoes/arquivos";
+import { Exigencias, OrigemDoTrecho } from "@/features/licitacoes/exigencias";
+import { PainelParticipacao } from "@/features/participacoes/painel";
 import { buscar, usuarioAtual } from "@/lib/api/servidor";
-import type { Historico, LicitacaoDetalhe, Perfil, Peso } from "@/lib/api/tipos";
+import type { Historico, LicitacaoDetalhe, Perfil, Peso, RespostaParticipacao } from "@/lib/api/tipos";
 import { formatarCnpj, formatarDataHora, moeda, numero } from "@/lib/formato";
 import { CAMPOS_ALTERADOS, CATEGORIAS, PESOS } from "@/lib/rotulos";
 
@@ -33,9 +35,10 @@ const valorAlterado = (campo: string, v: string | null) => (v === null ? "vazio"
 export default async function Detalhe({ params }: Props) {
   const { id } = await params;
   const l = await carregar(id);
-  const [{ data: historico }, { data: perfil }, usuario] = await Promise.all([
+  const [{ data: historico }, { data: perfil }, participacao, usuario] = await Promise.all([
     buscar<{ data: Historico }>(`contratacoes/${id}/historico`),
     buscar<{ data: Perfil }>("perfil-busca"),
+    buscar<RespostaParticipacao>(`contratacoes/${id}/participacao`),
     usuarioAtual(),
   ]);
   const somaPesos = Object.values(perfil.pesos).reduce((a, b) => a + b, 0) || 1;
@@ -45,6 +48,7 @@ export default async function Detalhe({ params }: Props) {
     ["Unidade", l.unidade],
     ["Município", l.municipio && `${l.municipio}/${l.uf}`],
     ["Modalidade", l.modalidade],
+    ["Portal de origem", l.portal_origem],
     ["Situação", l.situacao],
     ["Processo", l.processo],
     ["Registro de preços", l.registro_de_precos ? "Sim" : "Não"],
@@ -82,9 +86,17 @@ export default async function Detalhe({ params }: Props) {
             <p className="max-w-[70ch] text-[0.9375rem] leading-relaxed break-words whitespace-pre-line">{l.objeto}</p>
             {l.informacao_complementar && <><h3 className="mt-5 text-sm font-semibold">Informações complementares</h3><p className="mt-1 max-w-[70ch] text-sm break-words whitespace-pre-line">{l.informacao_complementar}</p></>}
           </Secao>
-          <Secao titulo="Exigências">
-            {l.classificacao ? <Exigencias classificacao={l.classificacao} /> : <p className="text-sm text-muted-foreground">Ainda não analisadas pela IA. Consulte o edital para saber se há atestado, prova de conceito ou visita.</p>}
+          {l.classificacao?.resumo_edital && <Secao titulo="Resumo do edital" descricao="Escrito por IA a partir dos documentos lidos."><p className="max-w-[70ch] text-[0.9375rem] leading-relaxed break-words whitespace-pre-line">{l.classificacao.resumo_edital}</p></Secao>}
+          <Secao titulo="Exigências" descricao={l.leitura?.status === "ok" ? `Edital lido em ${formatarDataHora(l.leitura.lida_em)}.` : undefined}>
+            {l.leitura?.status !== "ok" && <div className="mb-4"><Aviso>{l.leitura ? "Não foi possível ler os arquivos desta licitação. Confira o edital no PNCP." : "O edital ainda não foi lido. As respostas abaixo podem mudar."}</Aviso></div>}
+            <Exigencias itens={l.exigencias_detalhadas} />
           </Secao>
+          {!!l.classificacao?.requisitos_eliminatorios.length && (
+            <Secao titulo="O que elimina a proposta" descricao="Apontado por IA, com o trecho do edital.">
+              <ul className="divide-y text-sm">{l.classificacao.requisitos_eliminatorios.map((r, i) => <li key={i} className="py-3 first:pt-0"><p className="font-medium break-words">{r.requisito}</p><OrigemDoTrecho origem={r} /></li>)}</ul>
+            </Secao>
+          )}
+          <PainelParticipacao licitacao={l.id} resposta={participacao} />
           <Secao titulo={`Itens (${numero.format(l.itens.length)})`}>
             {l.itens.length === 0 ? <p className="text-sm text-muted-foreground">Os itens ainda não foram baixados do PNCP.</p> : (
               <ul className="max-h-96 divide-y overflow-y-auto">
@@ -111,13 +123,9 @@ export default async function Detalhe({ params }: Props) {
 
         <aside className="min-w-0 space-y-6">
           <Secao titulo="Documentos">
-            <ul className="space-y-2.5 text-sm">
-              {l.arquivos.map((a, i) => a.url && (
-                <li key={i}><a href={a.url} target="_blank" rel="noopener noreferrer" className="flex gap-2 font-medium text-primary underline-offset-4 hover:underline"><FileText className="mt-0.5 size-4 shrink-0" aria-hidden /><span className="min-w-0 break-words">{a.tipo ?? "Documento"}<span className="block font-normal text-muted-foreground">{a.titulo}</span></span></a></li>
-              ))}
-              {l.arquivos.length === 0 && <li className="text-muted-foreground">Nenhum arquivo baixado do PNCP.</li>}
-            </ul>
+            <Arquivos arquivos={l.arquivos} />
             <div className="mt-4 flex flex-col gap-2">
+              {l.arquivos.length > 0 && <BotaoLerEdital id={l.id} lido={l.leitura !== null} />}
               <Button variant="outline" asChild><a href={l.link_pncp} target="_blank" rel="noopener noreferrer"><ExternalLink /> Abrir no PNCP</a></Button>
               {l.link_origem && <Button variant="outline" asChild><a href={l.link_origem} target="_blank" rel="noopener noreferrer"><ExternalLink /> Abrir no portal de origem</a></Button>}
             </div>
